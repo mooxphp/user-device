@@ -1,33 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Moox\UserDevice\Resources\UserDeviceResource\Pages;
 
-use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Moox\Core\Entities\Items\Item\Pages\BaseListItems;
 use Moox\Core\Traits\Tabs\HasListPageTabs;
 use Moox\UserDevice\Models\UserDevice;
 use Moox\UserDevice\Resources\UserDeviceResource;
-use Moox\UserDevice\Resources\UserDeviceResource\Widgets\UserDeviceWidgets;
 use Override;
 
-class ListPage extends ListRecords
+class ListPage extends BaseListItems
 {
     use HasListPageTabs;
 
     public static string $resource = UserDeviceResource::class;
-
-    protected function getActions(): array
-    {
-        return [];
-    }
-
-    #[Override]
-    protected function getHeaderWidgets(): array
-    {
-        return [
-            // TODO: Widgets
-            // UserDeviceWidgets::class,
-        ];
-    }
 
     #[Override]
     public function getTitle(): string
@@ -35,15 +23,28 @@ class ListPage extends ListRecords
         return __('core::device.title');
     }
 
-    protected function getHeaderActions(): array
+    public function getHeaderActions(): array
     {
-        return [
-            // none by now
-        ];
+        return [];
     }
 
     public function getTabs(): array
     {
-        return $this->getDynamicTabs('user-device.resources.devices.tabs', UserDevice::class);
+        if (! UserDeviceResource::shouldShowTabsForUser(filament()->auth()->user())) {
+            return [];
+        }
+
+        $tabs = $this->getDynamicTabs('user-device.resources.devices.tabs', UserDevice::class);
+
+        foreach (UserDeviceResource::panelTabDefinitions() as $panelId => $definition) {
+            $userTypes = $definition['user_types'];
+
+            $tabs[$panelId] = Tab::make($definition['label'])
+                ->icon($definition['icon'])
+                ->modifyQueryUsing(fn ($query) => $query->whereIn('user_type', $userTypes))
+                ->badge(UserDevice::query()->whereIn('user_type', $userTypes)->count());
+        }
+
+        return $tabs;
     }
 }
